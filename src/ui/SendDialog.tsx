@@ -16,9 +16,13 @@ export function SendDialog({ route, onClose, onCopy }: { route: Packed; onClose:
   useEffect(() => localStorage.setItem(KEY, brand), [brand])
 
   const name = route.name.trim() || t.untitled
-  const file = new File([toGpx(name, route.pts, brand === 'polar' ? polarMax : Infinity)], fileName(name), {
-    type: 'application/gpx+xml',
-  })
+  const file = new File(
+    [toGpx(name, route.pts, brand === 'polar' ? polarMax : Infinity, brand === 'polar' ? [] : route.notes)],
+    fileName(name),
+    {
+      type: 'application/gpx+xml',
+    },
+  )
   const touch = matchMedia('(pointer: coarse)').matches
   const canShare = touch && !!navigator.canShare?.({ files: [file] })
 

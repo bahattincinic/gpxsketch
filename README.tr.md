@@ -24,10 +24,10 @@
 </p>
 
 <p align="center">
-  <img alt="Telefonda patika rotası çizimi" src="docs/images/phone-draw-tr.webp" width="200">
-  <img alt="Rotayı adlandırma ve düzenleme" src="docs/images/phone-edit-tr.webp" width="200">
+  <img alt="Önerilen üç 10 km tur" src="docs/images/phone-loops-tr.webp" width="200">
+  <img alt="Haritada ve profilde coach notlarıyla rota" src="docs/images/phone-map-tr.webp" width="200">
+  <img alt="Tahmini süreleriyle coach notları" src="docs/images/phone-notes-tr.webp" width="200">
   <img alt="Polar saat için adımlar" src="docs/images/phone-send-tr.webp" width="200">
-  <img alt="Açık su yüzme rotası" src="docs/images/phone-swim-tr.webp" width="200">
 </p>
 
 Bilgisayarda plan yapan bir coach ve rotayı telefonda açan ekibi için yapıldı. Üyelik, API key ve backend
@@ -44,6 +44,11 @@ yok: çıktısı GitHub Pages'te duran statik bir klasör.
 
 ## Neler yapıyor
 
+### "Bana 10 km çiz"
+
+Başlangıcı ve mesafeyi seç, tırmanışı ve tahmini süresiyle üç tur gelsin. Çıkmaz kollar kesilir, çoğunlukla
+kendini tekrar eden rotalar elenir.
+
 ### Dokunarak çiz
 
 Her dokunuş rotayı, spora uygun profille gerçek yol ve patikalara oturtarak uzatır. Noktayı sürükle, çizgiyi
@@ -59,9 +64,18 @@ Rota ve profil aynı eğim renklerini kullanır. Profilde parmağını gezdir, h
 
 Eş yükselti çizgileri, arazi gölgesi, patikalar ve 3D arazi; bu uygulama için çizilmiş gece ve gündüz temalarıyla.
 
+### Eforu önceden bil
+
+Düz yoldaki temponu gir, süreyi eğim eğim hesaplasın: koşuda yokuşun enerji maliyetinden, bisiklette sabit
+güçten. Tırmanışlar uzunluk, kazanım ve eğimiyle listelenir, rotaya yakın çeşmeler tek dokunuşla bulunur.
+
+### Coach notları
+
+"Tempoya geç", "jel al": rotada bir noktaya iğnelenir, sporcunun oraya varacağı tahmini süreyle listelenir.
+
 ### Dosya değil, link gönder
 
-Rotanın tamamı linkin içindedir. Coach linki sohbete yapıştırır, sporcu ne çizildiyse aynen onu görür,
+Rotanın tamamı, notlarla birlikte linkin içindedir. Coach linki sohbete yapıştırır, sporcu ne çizildiyse aynen onu görür,
 sunucuda hiçbir şey saklanmaz.
 
 ### Saate at
@@ -97,7 +111,8 @@ git push --follow-tags       # tag, notlar ve sitenin zip'iyle GitHub release'i 
 
 Harita [OpenFreeMap](https://openfreemap.org), rota [BRouter](https://brouter.de) ve
 [Valhalla](https://valhalla.openstreetmap.de), yükseklik
-[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), arama [Photon](https://photon.komoot.io).
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), arama [Photon](https://photon.komoot.io), su noktaları
+[Overpass](https://overpass-api.de).
 Hepsi ücretsizdir ve kesintisizlik garantisi vermez. Koyduğun noktalar ve aradığın yerler bu servislere gider,
 kayıtlı taslağın tarayıcında kalır.
 

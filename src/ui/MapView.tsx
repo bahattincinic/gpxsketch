@@ -1,12 +1,15 @@
-import { Trash2 } from 'lucide-react'
+import { MessageSquarePlus, Trash2 } from 'lucide-react'
 import contour from 'maplibre-contour'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState } from 'react'
-import { cumulative, type LngLat, nearestOnLine, pointAt } from '../lib/geo'
+import { bounds, cumulative, type LngLat, nearestOnLine, pointAt } from '../lib/geo'
 import { useT } from '../lib/i18n'
+import type { Loop } from '../lib/loops'
+import type { Note } from '../lib/notes'
 import { gradeColor, type Profile, WATER } from '../lib/profile'
 import { actions, docBounds, getState, hover, type RouteView } from '../lib/store'
+import type { Water } from '../lib/water'
 import { buildStyle, type Theme } from './mapStyle'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -35,6 +38,13 @@ type Props = {
   swim: boolean
   frame: number
   selected: string | null
+  notes: Note[]
+  water: Water[]
+  /** Set while choosing a suggested loop; drawing is off meanwhile. */
+  planning: { loops: Loop[]; active: number; fromPin: boolean } | null
+  onNote: (pin: string) => void
+  onNoteOpen: () => void
+  onOption: (i: number) => void
   onReady: (map: maplibregl.Map) => void
 }
 
@@ -44,9 +54,17 @@ const line = (coordinates: number[][], properties = {}) =>
 const point = (coordinates: number[], properties = {}) =>
   ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates } }) as const
 
-export function framePadding() {
+export function framePadding(tall = false) {
   const wide = window.innerWidth >= 900
-  return wide ? { left: 430, right: 90, top: 60, bottom: 230 } : { left: 40, right: 60, top: 130, bottom: 340 }
+  return wide
+    ? { left: 430, right: 90, top: 60, bottom: 260 }
+    : { left: 40, right: 60, top: 130, bottom: tall ? 440 : 350 }
+}
+
+/** Centre of the part of the map that no panel covers. */
+export function openCentre(): [number, number] {
+  const p = framePadding()
+  return [(p.left + window.innerWidth - p.right) / 2, (p.top + window.innerHeight - p.bottom) / 2]
 }
 
 export function MapView(props: Props) {
@@ -91,6 +109,7 @@ export function MapView(props: Props) {
     let quietUntil = 0
 
     const grab = (e: E, touch: boolean) => {
+      if (latest.current.planning) return
       if (touch && (e as maplibregl.MapTouchEvent).points.length > 1) return
       const pin = hit(e, 'anchors-hit')
       const onLine = !pin && !touch && hit(e, 'route-hit')
@@ -138,6 +157,12 @@ export function MapView(props: Props) {
 
     map.on('click', (e) => {
       if (Date.now() < quietUntil) return
+      if (latest.current.planning) {
+        const option = hit(e, 'options')
+        if (option) latest.current.onOption(option.properties.index)
+        return
+      }
+      if (hit(e, 'notes')) return latest.current.onNoteOpen()
       const pin = hit(e, 'anchors-hit')
       if (pin) return actions.select(pin.properties.id)
       if (getState().selected) return actions.select(null)
@@ -149,6 +174,10 @@ export function MapView(props: Props) {
     })
     map.on('mousemove', (e) => {
       if (e.originalEvent.buttons) return
+      if (latest.current.planning) {
+        map.getCanvas().style.cursor = hit(e, 'options') ? 'pointer' : 'grab'
+        return
+      }
       const pin = hit(e, 'anchors-hit')
       const onLine = !pin && hit(e, 'route-hit')
       map.getCanvas().style.cursor = pin || onLine ? 'grab' : 'crosshair'
@@ -288,6 +317,50 @@ export function MapView(props: Props) {
       )
   }, [props.frame])
 
+  const { notes, water, planning } = props
+  useEffect(() => {
+    if (!styleTick) return
+    const cum = cumulative(route.pts)
+    put(
+      'notes',
+      notes.map((n, i) => {
+        const p = pointAt(route.pts, cum, n.d)
+        return point([p[0], p[1]], { n: String(i + 1) })
+      }),
+    )
+  }, [notes, route, styleTick])
+  useEffect(() => {
+    if (!styleTick) return
+    put(
+      'water',
+      water.map((w) => point(w.at)),
+    )
+  }, [water, styleTick])
+  useEffect(() => {
+    if (!styleTick) return
+    put(
+      'options',
+      (planning?.loops ?? []).map((l, i) =>
+        line(
+          l.pts.map((p) => [p[0], p[1]]),
+          { index: i, active: i === planning?.active, order: i === planning?.active ? 1 : 0 },
+        ),
+      ),
+    )
+  }, [planning?.loops, planning?.active, styleTick])
+  useEffect(() => {
+    if (!planning?.loops.length) return
+    const [w, s, e, n] = bounds(planning.loops.flatMap((l) => l.pts))
+    mapRef.current?.fitBounds(
+      [
+        [w, s],
+        [e, n],
+      ],
+      { padding: framePadding(true), duration: 700 },
+    )
+  }, [planning?.loops])
+  const [cx, cy] = openCentre()
+
   const pin = route.anchors.find((a) => a.id === selected)
   useEffect(() => {
     const map = mapRef.current
@@ -305,14 +378,19 @@ export function MapView(props: Props) {
     <div className="map">
       <div ref={box} className="map-canvas" />
       {menu && pin && (
-        <button
-          type="button"
-          className="pin-menu"
-          style={{ left: menu.x, top: menu.y }}
-          onClick={() => actions.remove(pin.id)}
-        >
-          <Trash2 size={16} /> {t.del}
-        </button>
+        <div className="pin-menu" style={{ left: menu.x, top: menu.y }}>
+          {route.legs.length > 0 && (
+            <button type="button" onClick={() => props.onNote(pin.id)}>
+              <MessageSquarePlus size={16} /> {t.addNote}
+            </button>
+          )}
+          <button type="button" onClick={() => actions.remove(pin.id)}>
+            <Trash2 size={16} /> {t.del}
+          </button>
+        </div>
+      )}
+      {planning && !planning.fromPin && !planning.loops.length && (
+        <div className="start-mark" style={{ left: cx, top: cy }} aria-hidden="true" />
       )}
     </div>
   )

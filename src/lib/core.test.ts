@@ -66,6 +66,7 @@ describe('gpx', () => {
     const r = parseGpx('<gpx><rte><name>A</name><rtept lat="1" lon="2"/><rtept lat="1.1" lon="2"/></rte></gpx>')
     expect(r).toEqual({
       name: 'A',
+      notes: [],
       pts: [
         [2, 1, null],
         [2, 1.1, null],

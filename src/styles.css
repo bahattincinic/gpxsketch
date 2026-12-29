@@ -299,6 +299,241 @@ button:disabled {
   flex-basis: 100%;
 }
 
+.pace {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pace span {
+  flex: 1;
+  color: var(--muted);
+  font-size: 14px;
+}
+.pace output {
+  min-width: 92px;
+  text-align: center;
+  font:
+    600 20px / 1 "Barlow Condensed",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--raised);
+  font-size: 14px;
+}
+.chips [aria-pressed="true"] {
+  background: var(--text);
+  color: var(--ink);
+}
+
+.insights {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  min-height: 40px;
+  padding: 0 10px 0 2px;
+  margin-right: 10px;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tabs [aria-selected="true"] {
+  color: var(--text);
+  border-color: var(--text);
+}
+.tabs small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.list {
+  min-height: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+}
+.list ol,
+.list ul {
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+.climb {
+  width: 100%;
+  min-height: 40px;
+  gap: 10px;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.climb > b {
+  min-width: 18px;
+  font:
+    600 18px / 1 "Barlow Condensed",
+    sans-serif;
+}
+.climb span {
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.climb strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.climb i {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.climb em {
+  font:
+    600 13px / 1 "Barlow Condensed",
+    sans-serif;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--raised);
+}
+.note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+.note-row > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.note-row input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: 16px;
+}
+.where {
+  width: 54px;
+  flex: none;
+  justify-content: start;
+  min-height: 44px;
+  display: grid;
+  gap: 1px;
+  justify-items: start;
+  align-content: center;
+}
+.where b {
+  font:
+    600 18px / 1 "Barlow Condensed",
+    sans-serif;
+  color: #c6b3ff;
+}
+.where span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.planner {
+  display: grid;
+  gap: 14px;
+}
+.planner h2 {
+  font:
+    600 27px / 1.1 "Barlow Condensed",
+    sans-serif;
+}
+.target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.target output {
+  min-width: 130px;
+  text-align: center;
+  font:
+    600 64px / 1 "Barlow Condensed",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.target small {
+  font-size: 24px;
+  margin-left: 4px;
+  color: var(--muted);
+}
+.planner .chips {
+  justify-content: center;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.options button {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+.options b {
+  font:
+    600 23px / 1 "Barlow Condensed",
+    sans-serif;
+}
+.options small {
+  font-size: 13px;
+  margin-left: 2px;
+}
+.options span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.options [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #5fe3a1;
+}
+.start-mark {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border-radius: 50%;
+  background: #5fe3a1;
+  border: 4px solid var(--text);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 14px #5fe3a133;
+  pointer-events: none;
+}
+
 .profile {
   position: relative;
   touch-action: pan-y;
@@ -627,4 +862,74 @@ dialog.send::backdrop {
     /* biome-ignore lint/complexity/noImportantStyles: must beat every component rule */
     transition: none !important;
   }
+}
+
+.peak {
+  font:
+    600 14px "Barlow Condensed",
+    sans-serif;
+  fill: var(--text);
+}
+.flag {
+  fill: #c6b3ff;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.pin-menu {
+  display: flex;
+  padding: 0 4px;
+}
+.pin-menu button {
+  min-height: 44px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+.empty .cta {
+  width: 100%;
+  margin-top: 8px;
+}
+.empty .btn {
+  margin-top: 0;
+}
+.wide .dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 24px;
+  height: 206px;
+}
+.wide .dock.only {
+  left: auto;
+  width: 366px;
+  grid-template-columns: 1fr;
+}
+.wide .dock .list {
+  overflow-y: auto;
+}
+@media (max-width: 1180px) {
+  .wide .dock {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 14px;
+  }
+}
+
+/* Sending stays in reach however long the panel gets. */
+.panel > .cta {
+  position: sticky;
+  bottom: -18px;
+  z-index: 1;
+  margin: 0 -18px -18px;
+  padding: 10px 18px 18px;
+  background: var(--panel);
+}
+.sheet.open > .cta {
+  --edge: calc(14px + env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--edge));
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 10px 16px var(--edge);
+  background: var(--panel);
+}
+.options button {
+  justify-content: start;
 }

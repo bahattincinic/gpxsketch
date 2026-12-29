@@ -24,10 +24,10 @@
 </p>
 
 <p align="center">
-  <img alt="Drawing a trail route on a phone" src="docs/images/phone-draw-en.webp" width="200">
-  <img alt="Naming and editing the route" src="docs/images/phone-edit-en.webp" width="200">
+  <img alt="Three suggested 10 km loops" src="docs/images/phone-loops-en.webp" width="200">
+  <img alt="A route with coach notes on the map and profile" src="docs/images/phone-map-en.webp" width="200">
+  <img alt="Coach notes with expected times" src="docs/images/phone-notes-en.webp" width="200">
   <img alt="Steps for a Polar watch" src="docs/images/phone-send-en.webp" width="200">
-  <img alt="An open-water swim" src="docs/images/phone-swim-en.webp" width="200">
 </p>
 
 Made for a coach who plans on a computer and a team that opens the route on their phones. No account, no
@@ -43,6 +43,11 @@ API key, no backend: the build is a folder of static files on GitHub Pages.
 ---
 
 ## What it does
+
+### "Give me 10 km"
+
+Pick a start and a distance, get three loops with their climb and expected time. Dead ends are cut and
+routes that mostly repeat themselves are thrown away.
 
 ### Draw with a tap
 
@@ -61,9 +66,19 @@ up on the map.
 
 Contours, hillshade, trails and 3D terrain come in a night and a day theme drawn for this app.
 
+### Know the effort
+
+Set your flat pace and gpxsketch estimates the time, slope by slope: running from the energy cost of hills,
+cycling from constant power. Climbs are listed with length, gain and gradient, and drinking water near the route
+is one tap away.
+
+### Coach notes
+
+"Go to tempo", "take a gel": pinned to a spot on the route, listed with the time the athlete should get there.
+
 ### Send a link, not a file
 
-The whole route lives inside the link. The coach pastes it in a chat, the athlete sees exactly what was
+The whole route, notes included, lives inside the link. The coach pastes it in a chat, the athlete sees exactly what was
 drawn, and nothing is stored on a server.
 
 ### Onto the watch

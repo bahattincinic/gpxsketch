@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Climb } from '../lib/climbs'
 import { km, useT } from '../lib/i18n'
+import type { Note } from '../lib/notes'
+import { clock, showPace, speedAt } from '../lib/pace'
 import { gradeColor, type Profile } from '../lib/profile'
+import type { Sport } from '../lib/sports'
 import { hover, useHover } from '../lib/store'
 
-export function ProfileChart({ profile, height }: { profile: Profile; height: number }) {
+type Props = {
+  profile: Profile
+  height: number
+  sport: Sport
+  pace: number
+  /** Seconds from the start at each sample. */
+  at: number[]
+  climbs: Climb[]
+  notes: Note[]
+}
+
+export function ProfileChart({ profile, height, sport, pace, at, climbs, notes }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const { lang } = useT()
@@ -49,10 +64,8 @@ export function ProfileChart({ profile, height }: { profile: Profile; height: nu
     (v) => x(v) < width - 14,
   )
 
-  const cur =
-    d != null && samples.length
-      ? samples[Math.max(0, Math.min(samples.length - 1, Math.round((d / total) * (samples.length - 1))))]
-      : null
+  const index = (m: number) => Math.max(0, Math.min(samples.length - 1, Math.round((m / total) * (samples.length - 1))))
+  const cur = d != null && samples.length ? samples[index(d)] : null
   const scrub = (e: React.PointerEvent) => {
     const r = box.current!.getBoundingClientRect()
     hover.set(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total)
@@ -80,6 +93,21 @@ export function ProfileChart({ profile, height }: { profile: Profile; height: nu
               {v / 1000}
             </text>
           ))}
+          {!cur &&
+            climbs.map((c, i) => (
+              <text
+                key={c.from}
+                x={Math.min(width - 5, x(c.to))}
+                y={y(samples[index(c.to)].ele) - 7}
+                textAnchor="middle"
+                className="peak"
+              >
+                {i + 1}
+              </text>
+            ))}
+          {notes.map((n) => (
+            <path key={n.id} d={`M${x(n.d)},${BASE - 9}l5,9h-10z`} className="flag" />
+          ))}
           {cur ? (
             <>
               <line x1={x(cur.d)} x2={x(cur.d)} y1={TOP - 4} y2={BASE} stroke="var(--text)" strokeWidth={1.5} />
@@ -100,6 +128,8 @@ export function ProfileChart({ profile, height }: { profile: Profile; height: nu
             <i style={{ background: gradeColor(cur.grade) }} />
             {Math.round(cur.grade) || 0}%
           </b>
+          <b>{showPace(sport, speedAt(sport, pace, cur.grade))}</b>
+          <b>{clock(at[index(cur.d)] ?? 0)}</b>
         </div>
       )}
     </div>

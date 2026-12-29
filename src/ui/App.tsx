@@ -14,6 +14,7 @@ import {
   Redo2,
   Repeat,
   Route,
+  Sparkles,
   SunMoon,
   Trash2,
   Undo2,
@@ -23,18 +24,27 @@ import {
 } from 'lucide-react'
 import type { Map as MlMap } from 'maplibre-gl'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type Climb, findClimbs } from '../lib/climbs'
+import { bounds, cumulative, type LngLat, pointAt } from '../lib/geo'
 import { parseGpx } from '../lib/gpx'
-import { km, setLang, useT } from '../lib/i18n'
+import { setLang, useT } from '../lib/i18n'
+import type { Loop } from '../lib/loops'
+import { placeNotes } from '../lib/notes'
+import { PACE, timeline } from '../lib/pace'
 import { buildProfile } from '../lib/profile'
 import { decodeRoute, encodeRoute } from '../lib/share'
 import { SPORTS, type Sport } from '../lib/sports'
 import { actions, getState, pack, useStore, view } from '../lib/store'
+import { findWater } from '../lib/water'
 import { Credits } from './Credits'
-import { framePadding, MapView } from './MapView'
+import { Insights, type Tab, type WaterState } from './Insights'
+import { LoopPlanner } from './LoopPlanner'
+import { framePadding, MapView, openCentre } from './MapView'
 import type { Theme } from './mapStyle'
 import { ProfileChart } from './ProfileChart'
 import { Search } from './Search'
 import { SendDialog } from './SendDialog'
+import { PaceControl, Stats } from './Stats'
 
 const DRAFT = 'gpxsketch.draft'
 const SPORT_ICON: Record<Sport, ReactNode> = {
@@ -45,6 +55,34 @@ const SPORT_ICON: Record<Sport, ReactNode> = {
   mtb: <Bike size={18} />,
   swim: <Waves size={18} />,
 }
+
+const PACE_KEY = 'gpxsketch.pace'
+/** Kept on this device only: a shared route shows each athlete their own time. */
+function usePace(sport: Sport): [number, (v: number) => void] {
+  const [all, setAll] = useState<Partial<Record<Sport, number>>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(PACE_KEY) ?? '{}')
+    } catch {
+      return {}
+    }
+  })
+  const { start, min, max } = PACE[sport]
+  const saved = all[sport]
+  const change = (v: number) => {
+    const next = { ...all, [sport]: v }
+    localStorage.setItem(PACE_KEY, JSON.stringify(next))
+    setAll(next)
+  }
+  return [typeof saved === 'number' && saved >= min && saved <= max ? saved : start, change]
+}
+
+/** Shifts a target into the uncovered part of the map. Unlike padding, it does not stick to the map. */
+const openOffset = (): [number, number] => {
+  const [x, y] = openCentre()
+  return [x - window.innerWidth / 2, y - window.innerHeight / 2]
+}
+
+const NO_WATER: never[] = []
 
 function useWide() {
   const q = useMemo(() => matchMedia('(min-width: 900px)'), [])
@@ -81,6 +119,74 @@ export function App() {
   const packed = useMemo(() => pack(doc), [doc, s.tick])
   const swim = doc.sport === 'swim'
   const hasRoute = doc.legs.length > 0
+  const bike = doc.sport === 'road' || doc.sport === 'gravel' || doc.sport === 'mtb'
+
+  const [pace, setPace] = usePace(doc.sport)
+  const time = useMemo(() => timeline(profile, doc.sport, pace), [profile, doc.sport, pace])
+  const climbs = useMemo(() => (swim ? [] : findClimbs(profile.samples, bike)), [profile, swim, bike])
+  const notes = useMemo(() => placeNotes(doc.notes, route.pts), [doc.notes, route])
+  const secondsAt = (d: number) => {
+    const i = Math.round((d / profile.total) * (time.at.length - 1))
+    return time.at[i] ?? (d / profile.total) * time.total
+  }
+
+  const [tab, setTab] = useState<Tab>('climbs')
+  const [editing, setEditing] = useState<string | null>(null)
+  const openNotes = () => {
+    setTab('notes')
+    setOpen(true)
+  }
+  const addNote = (pin: string) => {
+    const id = actions.addNote(pin)
+    if (!id) return
+    setEditing(id)
+    openNotes()
+  }
+
+  // Results belong to one line; a changed route needs a new search.
+  const [waterFor, setWaterFor] = useState<{ route: unknown; result: WaterState }>({ route: null, result: null })
+  const water = waterFor.route === route ? waterFor.result : null
+  const searchWater = async () => {
+    setWaterFor({ route, result: 'loading' })
+    const result = await findWater(route.pts).catch((): WaterState => 'fail')
+    setWaterFor((w) => (w.route === route ? { route, result } : w))
+  }
+
+  const [planning, setPlanning] = useState(false)
+  const [loops, setLoops] = useState<Loop[]>([])
+  const [activeLoop, setActiveLoop] = useState(0)
+  const fromPin = doc.anchors.length > 0
+  const plan = useMemo(
+    () => (planning ? { loops, active: activeLoop, fromPin } : null),
+    [planning, loops, activeLoop, fromPin],
+  )
+  const startPlanning = () => {
+    actions.select(null)
+    setLoops([])
+    setOpen(false)
+    setPlanning(true)
+  }
+  const loopStart = (): LngLat => {
+    if (route.anchors[0]) return route.anchors[0].shown
+    const c = map.current!.unproject(openCentre())
+    return [c.lng, c.lat]
+  }
+  const useLoop = (l: Loop) => {
+    setPlanning(false)
+    actions.importTrack('', l.pts)
+  }
+  // Open water has no paths to loop on.
+  useEffect(() => {
+    if (swim) setPlanning(false)
+  }, [swim])
+  const showClimb = (c: Climb) => {
+    const cum = cumulative(route.pts)
+    const part = Array.from({ length: 20 }, (_, i) => pointAt(route.pts, cum, c.from + (c.length * i) / 19))
+    const [w, so, e, n] = bounds(part)
+    map.current?.fitBounds([w, so, e, n], { padding: framePadding(), maxZoom: 15.5, duration: 800 })
+  }
+  const goTo = (at: LngLat) =>
+    map.current?.easeTo({ center: at, zoom: Math.max(15, map.current.getZoom()), offset: openOffset() })
 
   useEffect(() => {
     if (!toast) return
@@ -95,7 +201,10 @@ export function App() {
       const code = location.hash.match(/^#r=(.+)$/)?.[1]
       if (!code) return
       try {
-        actions.load(await decodeRoute(code))
+        const shared = await decodeRoute(code)
+        actions.load(shared)
+        // The coach's instructions should not hide behind a closed sheet.
+        if (shared.notes?.length) openNotes()
       } catch {
         setToast(t.badLink)
       }
@@ -124,8 +233,8 @@ export function App() {
   const openFile = async (f?: File) => {
     if (!f) return
     try {
-      const { name, pts } = parseGpx(await f.text())
-      await actions.importTrack(name || f.name.replace(/\.gpx$/i, ''), pts)
+      const { name, pts, notes } = parseGpx(await f.text())
+      await actions.importTrack(name || f.name.replace(/\.gpx$/i, ''), pts, notes)
     } catch {
       setToast(t.badFile)
     }
@@ -174,8 +283,7 @@ export function App() {
   }
   const locate = () =>
     navigator.geolocation.getCurrentPosition(
-      (p) =>
-        map.current?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 14.5, padding: framePadding() }),
+      (p) => map.current?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 14.5, offset: openOffset() }),
       () => setToast(t.noLocation),
       { enableHighAccuracy: true, timeout: 10000 },
     )
@@ -231,47 +339,6 @@ export function App() {
       maxLength={120}
     />
   )
-  const Stats = (
-    <dl className="stats">
-      <div className="lead">
-        <dt>{t.distance}</dt>
-        <dd>
-          {km(profile.total, lang)}
-          <small>km</small>
-        </dd>
-      </div>
-      {swim ? (
-        <div>
-          <dt>{t.points}</dt>
-          <dd>{doc.anchors.length}</dd>
-        </div>
-      ) : profile.samples.length ? (
-        <>
-          <div>
-            <dt>{t.gain}</dt>
-            <dd>
-              {Math.round(profile.gain)}
-              <small>m</small>
-            </dd>
-          </div>
-          <div>
-            <dt>{t.loss}</dt>
-            <dd>
-              {Math.round(profile.loss)}
-              <small>m</small>
-            </dd>
-          </div>
-          <div>
-            <dt>{t.steepest}</dt>
-            <dd>
-              {Math.max(0, Math.round(profile.maxGrade))}
-              <small>%</small>
-            </dd>
-          </div>
-        </>
-      ) : null}
-    </dl>
-  )
   const Edit = (
     <div className="edit">
       <button type="button" onClick={actions.closeLoop}>
@@ -294,17 +361,62 @@ export function App() {
         <Trash2 size={18} />
         {t.clear}
       </button>
+      {!swim && (
+        <button type="button" onClick={startPlanning}>
+          <Sparkles size={18} />
+          {t.suggest}
+        </button>
+      )}
     </div>
   )
   const Empty = (
     <div className="empty">
       <h1>{t.emptyTitle}</h1>
       <p>{swim ? t.emptySwim : t.emptyBody}</p>
-      <button type="button" className="btn" onClick={() => fileInput.current!.click()}>
-        <FolderOpen size={18} />
-        {t.open}
-      </button>
+      <div className="cta">
+        {!swim && (
+          <button type="button" className="btn primary" onClick={startPlanning}>
+            <Sparkles size={18} />
+            {t.suggest}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => fileInput.current!.click()}>
+          <FolderOpen size={18} />
+          {t.open}
+        </button>
+      </div>
     </div>
+  )
+  const Numbers = <Stats profile={profile} seconds={time.total} t={t} lang={lang} />
+  const Pace = <PaceControl sport={doc.sport} pace={pace} onPace={setPace} t={t} />
+  const Details = (
+    <Insights
+      tab={tab}
+      onTab={setTab}
+      climbs={climbs}
+      notes={notes}
+      water={water}
+      swim={swim}
+      editing={editing}
+      secondsAt={secondsAt}
+      onClimb={showClimb}
+      onPlace={goTo}
+      onWater={searchWater}
+    />
+  )
+  const Planner = planning && (
+    <LoopPlanner
+      sport={doc.sport}
+      pace={pace}
+      fromPin={fromPin}
+      start={loopStart}
+      loops={loops}
+      active={activeLoop}
+      onLoops={setLoops}
+      onActive={setActiveLoop}
+      onUse={useLoop}
+      onClose={() => setPlanning(false)}
+    />
   )
   const Trouble = route.failed ? (
     <div className="trouble" role="alert">
@@ -331,7 +443,15 @@ export function App() {
   )
   const chart = (h: number) =>
     swim || !hasRoute ? null : profile.samples.length ? (
-      <ProfileChart profile={profile} height={h} />
+      <ProfileChart
+        profile={profile}
+        height={h}
+        sport={doc.sport}
+        pace={pace}
+        at={time.at}
+        climbs={climbs}
+        notes={notes}
+      />
     ) : route.pending || route.failed ? (
       <div className="profile idle" style={{ height: h }} />
     ) : (
@@ -373,7 +493,7 @@ export function App() {
       onPick={(h) =>
         h.extent
           ? map.current?.fitBounds(h.extent, { padding: framePadding(), maxZoom: 15 })
-          : map.current?.flyTo({ center: h.at, zoom: 14 })
+          : map.current?.flyTo({ center: h.at, zoom: 14, offset: openOffset() })
       }
     />
   )
@@ -401,6 +521,12 @@ export function App() {
         swim={swim}
         frame={s.frame}
         selected={s.selected}
+        notes={notes}
+        water={Array.isArray(water) ? water : NO_WATER}
+        planning={plan}
+        onNote={addNote}
+        onNoteOpen={openNotes}
+        onOption={setActiveLoop}
         onReady={(m) => {
           map.current = m
         }}
@@ -446,11 +572,14 @@ export function App() {
             </div>
             {SearchBox}
             {Sports}
-            {hasRoute ? (
+            {Planner ? (
+              Planner
+            ) : hasRoute ? (
               <>
                 {Name}
-                {Stats}
+                {Numbers}
                 {Trouble}
+                {Pace}
                 {Tools}
                 {Edit}
                 {Cta}
@@ -462,7 +591,12 @@ export function App() {
               </>
             )}
           </aside>
-          {hasRoute && !swim && <section className="dock">{chart(150)}</section>}
+          {hasRoute && !planning && (
+            <section className={swim ? 'dock only' : 'dock'}>
+              {!swim && <div>{chart(172)}</div>}
+              {Details}
+            </section>
+          )}
         </>
       ) : (
         <>
@@ -471,7 +605,7 @@ export function App() {
             {Sports}
           </div>
           <section className={open ? 'sheet open' : 'sheet'}>
-            {hasRoute && (
+            {hasRoute && !planning && (
               <button
                 type="button"
                 className="handle"
@@ -491,14 +625,18 @@ export function App() {
                 <ChevronUp size={20} />
               </button>
             )}
-            {hasRoute ? (
+            {Planner ? (
+              Planner
+            ) : hasRoute ? (
               <>
-                {Stats}
+                {Numbers}
                 {Trouble}
                 {chart(96)}
                 {open && (
                   <>
                     {Name}
+                    {Pace}
+                    {Details}
                     {Edit}
                   </>
                 )}
@@ -511,7 +649,7 @@ export function App() {
                 {Tools}
               </>
             )}
-            {(open || !hasRoute) && (
+            {(open || !hasRoute) && !planning && (
               <div className="row foot">
                 {Brand}
                 {Lang}

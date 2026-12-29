@@ -98,6 +98,9 @@ export function buildStyle(theme: Theme, dem: { shared: string; contours: string
       preview: empty,
       km: empty,
       anchors: empty,
+      options: empty,
+      notes: empty,
+      water: empty,
       cursor: empty,
     },
     layers: [
@@ -349,6 +352,34 @@ export function buildStyle(theme: Theme, dem: { shared: string; contours: string
         paint: { 'text-color': '#eef3ea', 'text-halo-color': '#10191b', 'text-halo-width': 2.5 },
       },
       {
+        id: 'options-casing',
+        type: 'line',
+        source: 'options',
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'order'] },
+        paint: { 'line-color': c.casing, 'line-width': ['case', ['get', 'active'], 9, 6] },
+      },
+      {
+        id: 'options',
+        type: 'line',
+        source: 'options',
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'order'] },
+        paint: {
+          'line-color': ['case', ['get', 'active'], '#5fe3a1', '#8fa19e'],
+          'line-width': ['case', ['get', 'active'], 5, 3],
+        },
+      },
+      {
+        id: 'water-points',
+        type: 'circle',
+        source: 'water',
+        paint: {
+          'circle-radius': 6,
+          'circle-color': '#3fd0e0',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#10191b',
+        },
+      },
+      {
         id: 'anchors',
         type: 'circle',
         source: 'anchors',
@@ -360,6 +391,31 @@ export function buildStyle(theme: Theme, dem: { shared: string; contours: string
         },
       },
       { id: 'anchors-hit', type: 'circle', source: 'anchors', paint: { 'circle-radius': 18, 'circle-opacity': 0 } },
+      {
+        id: 'notes',
+        type: 'circle',
+        source: 'notes',
+        paint: {
+          'circle-radius': 11,
+          'circle-color': '#c6b3ff',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#10191b',
+          'circle-translate': [0, -20],
+        },
+      },
+      {
+        id: 'notes-number',
+        type: 'symbol',
+        source: 'notes',
+        layout: {
+          'text-field': ['get', 'n'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 12,
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: { 'text-color': '#10191b', 'text-translate': [0, -20] },
+      },
       {
         id: 'cursor',
         type: 'circle',

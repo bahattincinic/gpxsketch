@@ -1,14 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import { withElevation } from './elevation'
-import { bounds, cumulative, densify, dist, type LngLat, nearestOnLine, type Pt } from './geo'
+import { bounds, cumulative, densify, dist, type LngLat, nearestOnLine, type Pt, pointAt } from './geo'
+import { type Note, placeNotes } from './notes'
 import { route } from './router'
-import type { Packed } from './share'
+import { MAX_NOTES, NOTE_LENGTH, type Packed } from './share'
 import type { Sport } from './sports'
 
 export type Anchor = { id: string; at: LngLat }
 /** How two neighbouring anchors are joined. `fixed` geometry came from a file, a link or an edit and is never re-routed. */
 export type Leg = { kind: 'snap'; sport: Sport } | { kind: 'free' } | { kind: 'fixed'; id: string }
-export type Doc = { name: string; sport: Sport; anchors: Anchor[]; legs: Leg[] }
+export type Doc = { name: string; sport: Sport; anchors: Anchor[]; legs: Leg[]; notes: Note[] }
 export type State = {
   doc: Doc
   past: Doc[]
@@ -22,7 +23,7 @@ export type State = {
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10)
-const emptyDoc = (sport: Sport = 'run'): Doc => ({ name: '', sport, anchors: [], legs: [] })
+const emptyDoc = (sport: Sport = 'run'): Doc => ({ name: '', sport, anchors: [], legs: [], notes: [] })
 
 let state: State = { doc: emptyDoc(), past: [], future: [], snap: true, selected: null, tick: 0, frame: 0 }
 const subs = new Set<() => void>()
@@ -197,7 +198,10 @@ export const actions = {
   reverse() {
     const { doc } = state
     const legs = doc.legs.map((l, i) => (legGeom(doc, i) ? fix([...legGeom(doc, i)!].reverse()) : l)).reverse()
-    commit({ ...doc, anchors: [...doc.anchors].reverse(), legs })
+    const { pts } = view(doc)
+    const total = cumulative(pts)[pts.length - 1] ?? 0
+    const notes = placeNotes(doc.notes, pts).map((n) => ({ ...n, d: total - n.d }))
+    commit({ ...doc, anchors: [...doc.anchors].reverse(), legs, notes })
   },
   outAndBack() {
     const { doc } = state
@@ -208,6 +212,26 @@ export const actions = {
       .map((a) => ({ id: uid(), at: a.at }))
     commit({ ...doc, anchors: [...doc.anchors, ...pins], legs: [...doc.legs, ...back] })
   },
+  /** Adds an empty note where a pin sits. Returns its id. */
+  addNote(pin: string): string | null {
+    const { doc } = state
+    const i = doc.anchors.findIndex((a) => a.id === pin)
+    const v = view(doc)
+    if (i < 0 || !doc.legs.length || doc.notes.length >= MAX_NOTES) return null
+    const d = v.legs.slice(0, i).reduce((sum, l) => sum + (cumulative(l.pts).at(-1) ?? 0), 0)
+    const id = uid()
+    commit({ ...doc, notes: [...doc.notes, { id, at: v.anchors[i].shown, d, text: '' }] })
+    return id
+  },
+  // Like the name, typing stays out of the undo history.
+  setNote: (id: string, text: string) =>
+    set({
+      doc: {
+        ...state.doc,
+        notes: state.doc.notes.map((n) => (n.id === id ? { ...n, text: text.slice(0, NOTE_LENGTH) } : n)),
+      },
+    }),
+  removeNote: (id: string) => commit({ ...state.doc, notes: state.doc.notes.filter((n) => n.id !== id) }),
   clear: () => commit(emptyDoc(state.doc.sport)),
   setSport(sport: Sport) {
     const { doc } = state
@@ -253,10 +277,15 @@ export const actions = {
   load(r: Packed) {
     const legs = r.anchors.slice(1).map((b, i) => fix(r.pts.slice(r.anchors[i], b + 1)))
     const anchors = r.anchors.map((i): Anchor => ({ id: uid(), at: [r.pts[i][0], r.pts[i][1]] }))
-    commit({ name: r.name, sport: r.sport, anchors, legs }, { frame: state.frame + 1 })
+    const cum = cumulative(r.pts)
+    const notes = (r.notes ?? []).map((n): Note => {
+      const p = pointAt(r.pts, cum, n.d)
+      return { id: uid(), at: [p[0], p[1]], d: n.d, text: n.text }
+    })
+    commit({ name: r.name, sport: r.sport, anchors, legs, notes }, { frame: state.frame + 1 })
   },
   /** A recorded or downloaded track. Pins are spread along it so a drag only changes the part nearby. */
-  async importTrack(name: string, raw: Pt[]) {
+  async importTrack(name: string, raw: Pt[], notes: Packed['notes'] = []) {
     const { sport } = state.doc
     const pts = sport === 'swim' ? raw : await withElevation(raw)
     const cum = cumulative(pts)
@@ -267,7 +296,7 @@ export const actions = {
       const i = cum.findIndex((d) => d >= (total * k) / pins)
       if (i > anchors[anchors.length - 1] && i < pts.length - 1) anchors.push(i)
     }
-    actions.load({ name, sport, pts, anchors: [...anchors, pts.length - 1] })
+    actions.load({ name, sport, pts, anchors: [...anchors, pts.length - 1], notes })
   },
 }
 
@@ -285,7 +314,10 @@ export function pack(doc: Doc): Packed | null {
     if (pts.length - 1 > anchors[anchors.length - 1]) anchors.push(pts.length - 1)
   }
   if (pts.length < 2 || dist(pts[0], pts[1]) === 0) return null
-  return { name: doc.name, sport: doc.sport, pts, anchors }
+  const notes = placeNotes(doc.notes, pts)
+    .filter((n) => n.text.trim())
+    .map(({ d, text }) => ({ d, text }))
+  return { name: doc.name, sport: doc.sport, pts, anchors, notes }
 }
 
 export const docBounds = () => bounds(view(state.doc).pts)

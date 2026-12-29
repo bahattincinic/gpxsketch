@@ -18,10 +18,10 @@ async function slot<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
-async function brouter(profile: string, a: LngLat, b: LngLat): Promise<Pt[]> {
-  const ll = [a, b].map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|')
+async function brouter(profile: string, through: LngLat[]): Promise<Pt[]> {
+  const ll = through.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|')
   const url = `https://brouter.de/brouter?lonlats=${ll}&profile=${profile}&alternativeidx=0&format=geojson`
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) })
   if (!res.ok) throw new Error(await res.text())
   const line = (await res.json()).features[0].geometry.coordinates as number[][]
   return line.map((c): Pt => [c[0], c[1], c[2] ?? null])
@@ -47,10 +47,29 @@ export function decodePolyline6(s: string): Pt[] {
   return out
 }
 
-async function valhalla(costing: string, a: LngLat, b: LngLat): Promise<Pt[]> {
+// The FOSSGIS server asks for no more than about one request per second.
+let nextValhalla = 0
+const COSTING: Partial<Record<Sport, object>> = {
+  trail: { pedestrian: { max_hiking_difficulty: 3, walkway_factor: 0.6, use_roads: 0.1 } },
+  run: { pedestrian: { walkway_factor: 0.8 } },
+  road: { bicycle: { bicycle_type: 'Road', use_roads: 0.6 } },
+  gravel: { bicycle: { bicycle_type: 'Cross', use_roads: 0.3 } },
+  mtb: { bicycle: { bicycle_type: 'Mountain', use_roads: 0.1 } },
+}
+
+async function valhalla(sport: Sport, costing: string, through: LngLat[]): Promise<Pt[]> {
+  const now = Date.now()
+  const turn = Math.max(now, nextValhalla)
+  nextValhalla = turn + 1000
+  if (turn > now) await wait(turn - now)
   const json = JSON.stringify({
-    locations: [a, b].map(([lon, lat]) => ({ lon, lat })),
+    locations: through.map(([lon, lat], i) => ({
+      lon,
+      lat,
+      type: i === 0 || i === through.length - 1 ? 'break' : 'through',
+    })),
     costing,
+    costing_options: COSTING[sport],
     directions_type: 'none',
   })
   const res = await fetch(`https://valhalla1.openstreetmap.de/route?json=${encodeURIComponent(json)}`, {
@@ -62,8 +81,8 @@ async function valhalla(costing: string, a: LngLat, b: LngLat): Promise<Pt[]> {
 
 export function route(sport: Sport, a: LngLat, b: LngLat): Promise<Pt[]> {
   const def = SPORTS.find((s) => s.id === sport)!
-  const br = () => brouter(def.brouter!, a, b)
-  const va = () => valhalla(def.valhalla!, a, b)
+  const br = () => brouter(def.brouter!, [a, b])
+  const va = () => valhalla(sport, def.valhalla!, [a, b])
   // The main router gets a second chance (BRouter drops requests when busy) before we switch.
   const tries = def.first === 'brouter' ? [br, br, va] : [va, va, br]
   return slot(async () => {
@@ -80,4 +99,10 @@ export function route(sport: Sport, a: LngLat, b: LngLat): Promise<Pt[]> {
     }
     throw last
   })
+}
+
+/** One line through several points, for loops. Valhalla goes first: it answers these far faster than BRouter. */
+export function via(sport: Sport, through: LngLat[]): Promise<Pt[]> {
+  const def = SPORTS.find((s) => s.id === sport)!
+  return slot(() => valhalla(sport, def.valhalla!, through).catch(() => brouter(def.brouter!, through)))
 }

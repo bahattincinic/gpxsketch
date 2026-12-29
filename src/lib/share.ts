@@ -1,8 +1,18 @@
-import { type Pt, simplifyIndices } from './geo'
+import { cumulative, type Pt, simplifyIndices } from './geo'
 import { SPORTS, type Sport } from './sports'
 
 /** A self-contained route: geometry plus which points are draggable anchors. */
-export type Packed = { name: string; sport: Sport; pts: Pt[]; anchors: number[] }
+export type Packed = {
+  name: string
+  sport: Sport
+  pts: Pt[]
+  anchors: number[]
+  /** Coach notes, by distance (m) from the start. */
+  notes?: { d: number; text: string }[]
+}
+
+export const MAX_NOTES = 50
+export const NOTE_LENGTH = 160
 
 function encodeNums(nums: number[]): string {
   let out = ''
@@ -48,7 +58,11 @@ export async function encodeRoute(r: Packed, maxPoints = 1200, tolerance = 2): P
     prev = q
   }
   const at = new Map(idx.map((v, i) => [v, i]))
-  const json = JSON.stringify([1, r.name, r.sport, hasEle ? 1 : 0, r.anchors.map((a) => at.get(a)), encodeNums(nums)])
+  const body: unknown[] = [1, r.name, r.sport, hasEle ? 1 : 0, r.anchors.map((a) => at.get(a)), encodeNums(nums)]
+  // Notes travel as a share of the distance, because simplifying shortens the line a little.
+  const total = cumulative(r.pts)[r.pts.length - 1]
+  if (r.notes?.length) body.push(r.notes.map((n) => [Math.round((n.d / total) * 1e5), n.text]))
+  const json = JSON.stringify(body)
   const bytes = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'))
   let bin = ''
   for (const b of bytes) bin += String.fromCharCode(b)
@@ -60,7 +74,7 @@ export async function decodeRoute(code: string): Promise<Packed> {
   const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'))
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
   const json = new TextDecoder().decode(await pipe(bytes, new DecompressionStream('deflate-raw')))
-  const [v, name, sport, hasEle, anchors, geom] = JSON.parse(json)
+  const [v, name, sport, hasEle, anchors, geom, rawNotes] = JSON.parse(json)
   if (v !== 1 || typeof name !== 'string' || typeof geom !== 'string' || !Array.isArray(anchors))
     throw new Error('bad-link')
   if (!SPORTS.some((s) => s.id === sport)) throw new Error('bad-link')
@@ -81,5 +95,12 @@ export async function decodeRoute(code: string): Promise<Packed> {
     anchors[anchors.length - 1] === pts.length - 1 &&
     anchors.every((a, i) => Number.isInteger(a) && (i === 0 || a > anchors[i - 1]))
   if (!okPts || !okAnchors) throw new Error('bad-link')
-  return { name: name.slice(0, 120), sport, pts, anchors }
+  const total = cumulative(pts)[pts.length - 1]
+  const notes = (Array.isArray(rawNotes) ? rawNotes.slice(0, MAX_NOTES) : [])
+    .filter((n) => Array.isArray(n) && Number.isFinite(n[0]) && typeof n[1] === 'string')
+    .map(([share, text]) => ({
+      d: (Math.max(0, Math.min(1e5, share)) / 1e5) * total,
+      text: text.slice(0, NOTE_LENGTH),
+    }))
+  return { name: name.slice(0, 120), sport, pts, anchors, notes }
 }

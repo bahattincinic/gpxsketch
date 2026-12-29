@@ -12,15 +12,26 @@ async function stub(page: Page, router: 'up' | 'down' = 'up') {
     const isRouter = url.host === 'brouter.de' || url.host.startsWith('valhalla')
     if (isRouter && state.router === 'down') return r.fulfill({ status: 500, headers, body: 'down' })
     if (url.host === 'brouter.de') {
-      const [a, b] = url.searchParams
+      const through = url.searchParams
         .get('lonlats')!
         .split('|')
         .map((p) => p.split(',').map(Number))
-      const coordinates = Array.from({ length: 41 }, (_, i) => {
-        const f = i / 40
-        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 100 + 80 * Math.sin(f * Math.PI)]
+      const coordinates = through.slice(1).flatMap((b, k) => {
+        const a = through[k]
+        return Array.from({ length: 41 }, (_, i) => {
+          const f = i / 40
+          return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 100 + 600 * Math.sin(f * Math.PI)]
+        })
       })
       return r.fulfill({ headers, json: { features: [{ geometry: { coordinates } }] } })
+    }
+    if (url.host === 'overpass-api.de') {
+      const [lat, lon] = new URLSearchParams(r.request().postData()!)
+        .get('data')!
+        .match(/around:150,([\d.]+),([\d.]+)/)!
+        .slice(1)
+        .map(Number)
+      return r.fulfill({ headers, json: { elements: [{ id: 1, lat, lon, tags: { name: 'Old fountain' } }] } })
     }
     return r.fulfill({ status: 404, headers, body: '' })
   })
@@ -135,4 +146,44 @@ test('map credits are always reachable', async ({ page, isMobile }) => {
     await page.getByRole('button', { name: 'Map credits' }).click()
   }
   await expect(osm).toBeVisible()
+})
+
+test('suggests loops of the asked length', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Suggest a loop' }).click()
+  await page.getByRole('button', { name: '20 km' }).click()
+  await page.getByRole('button', { name: 'Suggest 3 loops' }).click()
+  const options = page.locator('.options button')
+  await expect(options).toHaveCount(3, { timeout: 25000 })
+  await options.nth(1).click()
+  await page.getByRole('button', { name: 'Use this one' }).click()
+  await expect(send(page)).toBeEnabled()
+  const got = parseFloat(await distance(page))
+  expect(got).toBeGreaterThan(18.5)
+  expect(got).toBeLessThan(21.5)
+})
+
+test('coach notes reach the athlete, and climbs and water are listed', async ({ page, isMobile }) => {
+  await start(page)
+  await draw(page, isMobile)
+  await expect(send(page)).toBeEnabled()
+  const p = spot(page, 0.5, 0.9)
+  if (isMobile) await page.touchscreen.tap(p.x, p.y)
+  else await page.mouse.click(p.x, p.y)
+  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Take a gel' }).click()
+
+  await page.getByRole('tab', { name: 'Climbs' }).click()
+  await expect(page.locator('.climb').first()).toBeVisible()
+  await page.getByRole('tab', { name: 'Water' }).click()
+  await page.getByRole('button', { name: 'Find drinking water' }).click()
+  await expect(page.getByText('Old fountain')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByText('Link copied')).toBeVisible()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  const guest = await page.context().newPage()
+  await stub(guest)
+  await guest.goto(link)
+  await expect(guest.getByRole('textbox', { name: /^Note/ })).toHaveValue('Take a gel')
 })

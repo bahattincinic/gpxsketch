@@ -4,15 +4,11 @@
 
 Drawing, profile, GPX in and out, share links, phone and desktop layouts, publishing workflow.
 
-Before stage 2: complete the device checks in [watches.md](watches.md).
+The device checks in [watches.md](watches.md) are still open.
 
-## 2. For athletes
+## 2. For athletes (built)
 
-- Loop generator: start point and distance in, three routes out
-- Time estimates and gradient-adjusted pace
-- Climb list
-- Coach notes pinned to a distance
-- Drinking water along the route
+Loop suggestions, time and pace estimates, climb list, coach notes, drinking water.
 
 ## 3. Showpieces
 

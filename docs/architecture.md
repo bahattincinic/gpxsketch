@@ -2,16 +2,20 @@
 
 A React app over a small store, with all route maths in plain functions that have no UI dependency.
 
-| Path                         | Role                                               |
-| ---------------------------- | -------------------------------------------------- |
-| `src/lib/geo.ts`             | distance, interpolation, simplification            |
-| `src/lib/profile.ts`         | smoothed elevation, climb totals, gradient colours |
-| `src/lib/router.ts`          | BRouter and Valhalla, retry and fallback           |
-| `src/lib/elevation.ts`       | heights sampled from terrain tiles                 |
-| `src/lib/gpx.ts`, `share.ts` | GPX files and share links                          |
-| `src/lib/store.ts`           | the route document, undo, editing actions          |
-| `src/ui/mapStyle.ts`         | our own map style, night and day                   |
-| `src/ui/MapView.tsx`         | MapLibre, drawing and dragging                     |
+| Path                           | Role                                               |
+| ------------------------------ | -------------------------------------------------- |
+| `src/lib/geo.ts`               | distance, interpolation, simplification            |
+| `src/lib/profile.ts`           | smoothed elevation, climb totals, gradient colours |
+| `src/lib/router.ts`            | BRouter and Valhalla, retry and fallback           |
+| `src/lib/elevation.ts`         | heights sampled from terrain tiles                 |
+| `src/lib/loops.ts`             | loop suggestions                                   |
+| `src/lib/pace.ts`              | time and pace estimates                            |
+| `src/lib/climbs.ts`            | climb detection                                    |
+| `src/lib/notes.ts`, `water.ts` | coach notes, drinking water                        |
+| `src/lib/gpx.ts`, `share.ts`   | GPX files and share links                          |
+| `src/lib/store.ts`             | the route document, undo, editing actions          |
+| `src/ui/mapStyle.ts`           | our own map style, night and day                   |
+| `src/ui/MapView.tsx`           | MapLibre, drawing and dragging                     |
 
 ## Decisions worth knowing
 
@@ -25,7 +29,15 @@ A React app over a small store, with all route maths in plain functions that hav
 
 **Climb is an estimate.** Heights are smoothed over about 80 m and changes under 3 m are ignored. Totals will differ somewhat from other apps and from a barometric watch.
 
-**Be gentle with community servers.** At most two routing requests run at once. Browser tests stub every outside service.
+**Loops are found by resizing.** Three points on a circle through the start are routed, the measured distance rescales the circle, and up to three rounds bring it close. Dead ends are cut, loops that repeat more than 40% of their ground or miss the distance by over 20% are dropped, and up to five directions are tried to find three. Valhalla goes first here because it answers multi-point requests much faster than BRouter.
+
+**Time is an estimate from flat pace.** Running uses the energy cost of slopes from Minetti et al. (2002), with the downhill gain capped at 12%. Cycling keeps power constant, for an assumed 83 kg of rider and bike, with a speed cap downhill. Neither knows about surface, heat, wind, traffic lights or tired legs. Each athlete's pace stays on their device and is not part of a link.
+
+**Climbs** need at least 15 m of gain over 200 m on foot, or 25 m over 400 m by bike, at 3% or more. Bike categories use length times gradient.
+
+**Notes are pinned to a place and a distance.** The place survives edits; the distance tells the way out from the way back when they share a path. Links carry notes; GPX files carry them as waypoints, except for Polar, where that is untested.
+
+**Be gentle with community servers.** At most two routing requests run at once, Valhalla gets at most one per second, and drinking water is only looked up when asked for. Browser tests stub every outside service.
 
 ## Tests
 
