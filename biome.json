@@ -27,5 +27,13 @@
         "useSemanticElements": "off"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/sw.js"],
+      "javascript": {
+        "globals": ["__FILES__"]
+      }
+    }
+  ]
 }

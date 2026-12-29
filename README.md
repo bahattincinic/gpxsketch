@@ -81,6 +81,12 @@ is one tap away.
 The whole route, notes included, lives inside the link. The coach pastes it in a chat, the athlete sees exactly what was
 drawn, and nothing is stored on a server.
 
+### Works without a connection
+
+Save a route to **My routes** and download its map. The line, profile, notes and the map around it then open with no signal. Drawing new routes, loop suggestions and search still need the internet.
+
+Install it from the browser: Safari's Share → Add to Home Screen on iPhone, the install button in Chrome. On Windows, an installed gpxsketch can open `.gpx` files directly.
+
 ### Onto the watch
 
 GPX export with steps for Garmin and Polar. Polar squeezes long routes to 500 or 1,500 points depending on the

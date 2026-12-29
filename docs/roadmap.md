@@ -10,9 +10,14 @@ The device checks in [watches.md](watches.md) are still open.
 
 Loop suggestions, time and pace estimates, climb list, coach notes, drinking water.
 
-## 3. Showpieces
+## 3. In the field (built)
+
+Saved routes, offline maps, installable app, update notice.
+
+Installing on a real iPhone and opening GPX files from Windows are not checked yet.
+
+## 4. Showpieces
 
 - 3D fly-through
 - Swim mode with buoys and distance from shore
 - Race plan with splits per kilometre
-- Saved route library and offline use

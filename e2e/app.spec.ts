@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 
+// Requests made inside a service worker would slip past the stubs; offline.spec.ts covers the worker.
+test.use({ serviceWorkers: 'block' })
+
 // Every outside service is replaced, so these tests never load community servers and never depend on them.
 async function stub(page: Page, router: 'up' | 'down' = 'up') {
   const state = { router }

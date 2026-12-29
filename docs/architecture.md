@@ -47,3 +47,14 @@ A React app over a small store, with all route maths in plain functions that hav
 ## Lint rules switched off
 
 Biome's recommended set applies, except: `useExhaustiveDependencies` (map effects deliberately run on specific changes, such as a new style, and read the rest through refs), `noNonNullAssertion`, `noDescendingSpecificity`, and `useSemanticElements` (it suggests `fieldset` for button groups).
+
+## Offline
+
+`src/sw.js` is the service worker. `vite.config.ts` writes the list of built files and a content hash into it.
+
+- **App files** live in a cache named after the hash. A new version downloads in the background and waits; the user sees "A new version is ready" and decides when to reload.
+- **Maps** live in `gpxsketch-map`, filled by `src/lib/offline.ts` when a route's map is downloaded: map tiles at zoom 0–14 within about 1 km of the route, elevation tiles at zoom 7–13 with the neighbours contour lines need, and the label fonts. Tile addresses are stored without OpenFreeMap's weekly data version.
+- **Limits** follow OpenFreeMap's terms for offline use: 3,000 tiles, 50 MB, 4 requests at a time.
+- **Routes** are share-link codes in `localStorage` (`src/lib/library.ts`). Deleting one keeps the tiles other saved routes still use.
+
+On iPhone the installed app and Safari have separate storage, and links always open in Safari. "My routes" therefore has a field for pasting a link.

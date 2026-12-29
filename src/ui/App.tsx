@@ -1,11 +1,13 @@
 import {
   Bike,
+  Bookmark,
   Box,
   ChevronUp,
   FlipHorizontal2,
   FolderOpen,
   Footprints,
   Info,
+  Library,
   Link,
   LocateFixed,
   Magnet,
@@ -28,16 +30,19 @@ import { type Climb, findClimbs } from '../lib/climbs'
 import { bounds, cumulative, type LngLat, pointAt } from '../lib/geo'
 import { parseGpx } from '../lib/gpx'
 import { setLang, useT } from '../lib/i18n'
+import { library, type Saved, useLibrary } from '../lib/library'
 import type { Loop } from '../lib/loops'
 import { placeNotes } from '../lib/notes'
 import { PACE, timeline } from '../lib/pace'
 import { buildProfile } from '../lib/profile'
+import { applyUpdate, dismissUpdate, usePwa } from '../lib/pwa'
 import { decodeRoute, encodeRoute } from '../lib/share'
 import { SPORTS, type Sport } from '../lib/sports'
 import { actions, getState, pack, useStore, view } from '../lib/store'
 import { findWater } from '../lib/water'
 import { Credits } from './Credits'
 import { Insights, type Tab, type WaterState } from './Insights'
+import { LibraryDialog } from './LibraryDialog'
 import { LoopPlanner } from './LoopPlanner'
 import { framePadding, MapView, openCentre } from './MapView'
 import type { Theme } from './mapStyle'
@@ -47,6 +52,7 @@ import { SendDialog } from './SendDialog'
 import { PaceControl, Stats } from './Stats'
 
 const DRAFT = 'gpxsketch.draft'
+const DRAFT_SAVED = 'gpxsketch.draft.saved'
 const SPORT_ICON: Record<Sport, ReactNode> = {
   run: <Footprints size={18} />,
   trail: <Mountain size={18} />,
@@ -84,6 +90,8 @@ const openOffset = (): [number, number] => {
 
 const NO_WATER: never[] = []
 
+type LaunchParams = { files?: { getFile: () => Promise<File> }[]; targetURL?: string }
+
 function useWide() {
   const q = useMemo(() => matchMedia('(min-width: 900px)'), [])
   const [wide, setWide] = useState(q.matches)
@@ -112,6 +120,9 @@ export function App() {
   const [sending, setSending] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [browsing, setBrowsing] = useState(false)
+  const pwa = usePwa()
+  const savedRoutes = useLibrary()
 
   // Keyed on legs and pins, not on `doc`, so typing a name does not redraw the map.
   const route = useMemo(() => view(doc), [doc.anchors, doc.legs, s.tick])
@@ -194,33 +205,69 @@ export function App() {
     return () => clearTimeout(id)
   }, [toast])
 
+  const openCode = async (code: string, saved?: string) => {
+    try {
+      const shared = await decodeRoute(code)
+      setPlanning(false)
+      actions.load(shared, saved)
+      // The coach's instructions should not hide behind a closed sheet.
+      if (shared.notes?.length) openNotes()
+    } catch {
+      setToast(t.badLink)
+    }
+  }
+  const save = async () => {
+    if (!packed) return
+    try {
+      actions.setSaved(await library.save(packed, profile.gain, doc.saved))
+      setToast(t.saved)
+    } catch {
+      setToast(t.saveFull)
+    }
+  }
+  useEffect(() => {
+    const warn = () => setToast(t.offline)
+    addEventListener('offline', warn)
+    return () => removeEventListener('offline', warn)
+  }, [t])
+
   // Restore the draft first, then a shared link on top, so undo brings the draft back.
   const booted = useRef(false)
   useEffect(() => {
     const openHash = async () => {
       const code = location.hash.match(/^#r=(.+)$/)?.[1]
       if (!code) return
-      try {
-        const shared = await decodeRoute(code)
-        actions.load(shared)
-        // The coach's instructions should not hide behind a closed sheet.
-        if (shared.notes?.length) openNotes()
-      } catch {
-        setToast(t.badLink)
-      }
+      await openCode(code)
       history.replaceState(null, '', location.pathname + location.search)
     }
     const boot = async () => {
       if (booted.current) return
       booted.current = true
       const draft = localStorage.getItem(DRAFT)
-      if (draft) await decodeRoute(draft).then(actions.load, () => localStorage.removeItem(DRAFT))
+      if (draft) {
+        const saved = localStorage.getItem(DRAFT_SAVED) ?? undefined
+        await decodeRoute(draft).then(
+          (d) => actions.load(d, library.has(saved) ? saved : undefined),
+          () => localStorage.removeItem(DRAFT),
+        )
+      }
       await openHash()
+      // A GPX double-clicked on a computer where the app is installed arrives here.
+      const { launchQueue } = window as { launchQueue?: { setConsumer: (f: (p: LaunchParams) => void) => void } }
+      launchQueue?.setConsumer(async ({ files, targetURL }) => {
+        if (files?.length) openFile(await files[0].getFile())
+        else if (targetURL?.includes('#r=')) location.hash = new URL(targetURL).hash
+      })
     }
     boot()
     addEventListener('hashchange', openHash)
     return () => removeEventListener('hashchange', openHash)
   }, [])
+  useEffect(() => {
+    if (!booted.current) return
+    if (doc.saved) localStorage.setItem(DRAFT_SAVED, doc.saved)
+    else localStorage.removeItem(DRAFT_SAVED)
+  }, [doc.saved])
   useEffect(() => {
     if (!booted.current) return
     const id = setTimeout(async () => {
@@ -341,6 +388,14 @@ export function App() {
   )
   const Edit = (
     <div className="edit">
+      <button type="button" disabled={!packed} onClick={save}>
+        <Bookmark size={18} fill={doc.saved ? 'currentColor' : 'none'} />
+        {t.save}
+      </button>
+      <button type="button" onClick={() => setBrowsing(true)}>
+        <Library size={18} />
+        {t.myRoutes}
+      </button>
       <button type="button" onClick={actions.closeLoop}>
         <Repeat size={18} />
         {t.loop}
@@ -385,6 +440,11 @@ export function App() {
           {t.open}
         </button>
       </div>
+      <button type="button" className="mine" onClick={() => setBrowsing(true)}>
+        <Library size={18} />
+        {t.myRoutes}
+        {savedRoutes.length > 0 && <small>{savedRoutes.length}</small>}
+      </button>
     </div>
   )
   const Numbers = <Stats profile={profile} seconds={time.total} t={t} lang={lang} />
@@ -660,6 +720,25 @@ export function App() {
       )}
 
       {sending && packed && <SendDialog route={packed} onClose={() => setSending(false)} onCopy={copyLink} />}
+      {browsing && (
+        <LibraryDialog
+          current={doc.saved}
+          onOpen={(r: Saved) => openCode(r.code, r.id)}
+          onLink={(code) => openCode(code)}
+          onClose={() => setBrowsing(false)}
+        />
+      )}
+      {pwa.update && (
+        <div className="update" role="status">
+          {t.newVersion}
+          <button type="button" onClick={applyUpdate}>
+            {t.reload}
+          </button>
+          <button type="button" className="later" aria-label={t.close} onClick={dismissUpdate}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
       {dragging && <div className="drop">{t.drop}</div>}
       {toast && (
         <div className="toast" role="status" popover="manual" ref={showOnTop}>

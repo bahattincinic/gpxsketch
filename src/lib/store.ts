@@ -9,7 +9,7 @@ import type { Sport } from './sports'
 export type Anchor = { id: string; at: LngLat }
 /** How two neighbouring anchors are joined. `fixed` geometry came from a file, a link or an edit and is never re-routed. */
 export type Leg = { kind: 'snap'; sport: Sport } | { kind: 'free' } | { kind: 'fixed'; id: string }
-export type Doc = { name: string; sport: Sport; anchors: Anchor[]; legs: Leg[]; notes: Note[] }
+export type Doc = { name: string; sport: Sport; anchors: Anchor[]; legs: Leg[]; notes: Note[]; saved?: string }
 export type State = {
   doc: Doc
   past: Doc[]
@@ -274,7 +274,9 @@ export const actions = {
     const { doc } = state
     commit({ ...doc, legs: doc.legs.map((l, i): Leg => (failed.has(legKey(doc, i)) ? { kind: 'free' } : l)) })
   },
-  load(r: Packed) {
+  /** Ties the route to its entry in the library, so saving again updates it. */
+  setSaved: (saved: string) => set({ doc: { ...state.doc, saved } }),
+  load(r: Packed, saved?: string) {
     const legs = r.anchors.slice(1).map((b, i) => fix(r.pts.slice(r.anchors[i], b + 1)))
     const anchors = r.anchors.map((i): Anchor => ({ id: uid(), at: [r.pts[i][0], r.pts[i][1]] }))
     const cum = cumulative(r.pts)
@@ -282,7 +284,7 @@ export const actions = {
       const p = pointAt(r.pts, cum, n.d)
       return { id: uid(), at: [p[0], p[1]], d: n.d, text: n.text }
     })
-    commit({ name: r.name, sport: r.sport, anchors, legs, notes }, { frame: state.frame + 1 })
+    commit({ name: r.name, sport: r.sport, anchors, legs, notes, saved }, { frame: state.frame + 1 })
   },
   /** A recorded or downloaded track. Pins are spread along it so a drag only changes the part nearby. */
   async importTrack(name: string, raw: Pt[], notes: Packed['notes'] = []) {

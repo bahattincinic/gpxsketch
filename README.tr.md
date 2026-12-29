@@ -78,6 +78,12 @@ güçten. Tırmanışlar uzunluk, kazanım ve eğimiyle listelenir, rotaya yakı
 Rotanın tamamı, notlarla birlikte linkin içindedir. Coach linki sohbete yapıştırır, sporcu ne çizildiyse aynen onu görür,
 sunucuda hiçbir şey saklanmaz.
 
+### İnternetsiz çalışır
+
+Rotayı **Rotalarım**'a kaydet, haritasını indir. Çizgi, profil, notlar ve çevresindeki harita sinyal yokken de açılır. Yeni rota çizmek, tur önerisi ve arama yine internet ister.
+
+Tarayıcıdan uygulama olarak kurulur: iPhone'da Safari'de Paylaş → Ana Ekrana Ekle, Chrome'da kur düğmesi. Windows'ta kurulu gpxsketch `.gpx` dosyalarını doğrudan açabilir.
+
 ### Saate at
 
 Garmin ve Polar için adım adım GPX aktarımı. Polar uzun rotaları modele göre 500 veya 1500 noktaya sıkıştırır;
