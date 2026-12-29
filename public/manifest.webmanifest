@@ -1,0 +1,9 @@
+{
+  "name": "gpxsketch",
+  "short_name": "gpxsketch",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10191b",
+  "theme_color": "#10191b",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
