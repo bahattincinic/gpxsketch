@@ -204,3 +204,24 @@ test('coach notes reach the athlete, and climbs and water are listed', async ({ 
   await guest.goto(link)
   await expect(guest.getByRole('textbox', { name: /^Note/ })).toHaveValue('Take a gel')
 })
+
+test('search results line up with the search icon', async ({ page }) => {
+  await stub(page)
+  const place = (name: string, lon: number) => ({
+    properties: { name, city: 'Istanbul', country: 'Turkey' },
+    geometry: { coordinates: [lon, 41] },
+  })
+  await page.route('https://photon.komoot.io/**', (r) =>
+    r.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { features: [place('Neşet Suyu Tabiat Parkı', 29), place('Moda', 29.1)] },
+    }),
+  )
+  await page.goto('/')
+  await page.getByRole('search').getByRole('textbox').fill('neset')
+  const names = page.locator('.search li b')
+  await expect(names).toHaveCount(2)
+  const icon = (await page.locator('.search > svg').boundingBox())!.x
+  for (const name of await names.all()) expect(Math.abs((await name.boundingBox())!.x - icon)).toBeLessThan(2)
+  await page.screenshot({ path: test.info().outputPath('search.png') })
+})

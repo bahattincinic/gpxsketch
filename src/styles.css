@@ -147,8 +147,9 @@ button:disabled {
 .search li button {
   width: 100%;
   min-height: 48px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   display: grid;
+  justify-content: start;
   justify-items: start;
   gap: 0;
   text-align: left;
@@ -164,7 +165,7 @@ button:disabled {
   color: var(--muted);
 }
 .search .note {
-  padding: 10px;
+  padding: 10px 8px;
 }
 
 .sports {
