@@ -368,6 +368,12 @@ export function App() {
       >
         <Redo2 size={20} />
       </button>
+      {/* On the phone the full list of actions is hidden until the sheet is opened. */}
+      {!wide && !(open && hasRoute) && doc.anchors.length > 0 && (
+        <button type="button" className="icon" aria-label={t.clear} title={t.clear} onClick={actions.clear}>
+          <Trash2 size={20} />
+        </button>
+      )}
       {!swim && (
         <button type="button" className="snap" aria-pressed={s.snap} onClick={() => actions.setSnap(!s.snap)}>
           {s.snap ? <Magnet size={18} /> : <PencilLine size={18} />}

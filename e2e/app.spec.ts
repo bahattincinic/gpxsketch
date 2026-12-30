@@ -106,6 +106,20 @@ test('draw, undo, download and reopen from a link', async ({ page, isMobile }) =
   expect(Math.abs(parseFloat(await distance(guest)) - parseFloat(full))).toBeLessThan(0.05)
 })
 
+test('the route can be cleared without opening the sheet, and undone', async ({ page, isMobile }) => {
+  await start(page)
+  await draw(page, isMobile)
+  await expect(send(page)).toBeEnabled()
+  const full = await distance(page)
+  const clear = page.getByRole('button', { name: 'Clear', exact: true })
+  await expect(clear).toHaveCount(1)
+  await page.screenshot({ path: test.info().outputPath('clear.png') })
+  await clear.click()
+  await expect(send(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => distance(page)).toBe(full)
+})
+
 test('a deleted point can be brought back', async ({ page, isMobile }) => {
   await start(page)
   await draw(page, isMobile)
